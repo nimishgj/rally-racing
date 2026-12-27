@@ -1,0 +1,9 @@
+// real UI: main menu, change weather, start a race, drive with arrow keys, back to the menu; weather must stay put and the car must move
+import {chromium} from 'playwright';const b=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--mute-audio']});
+const p=await b.newPage({viewport:{width:1280,height:720}});const e=[];p.on('pageerror',x=>e.push(x.message));p.on('console',m=>m.type()==='error'&&e.push(m.text()));
+const up=async(pg,q='')=>{await pg.goto((process.argv[2]||'http://localhost:5199/')+q);await pg.waitForFunction(()=>window.__ready,null,{timeout:60000});await pg.waitForTimeout(900)};
+await up(p);
+for(const w of['sun','mist','pour','rain','sun']){p.setDefaultTimeout(5000);await p.selectOption('#wx',w);await p.click('#home .go');await p.waitForTimeout(4600);await p.keyboard.down('ArrowUp');const t0=await p.evaluate(()=>window.__g.st.time);await p.waitForTimeout(1600);const r=await p.evaluate(()=>({wx:document.querySelector('#wx').value,focus:document.activeElement.tagName,paused:__g.st.paused,kmh:Math.round(__g.S.speed*3.6),t:__g.st.time}));await p.keyboard.up('ArrowUp');await p.keyboard.press('Escape');await p.click('#pause [data-go=home]');console.log(w,JSON.stringify({...r,ran:+(r.t-t0).toFixed(1)}),r.wx===w&&!r.paused&&r.t-t0>1&&r.kmh>15?'OK':'BAD')}
+// sunny reached by switching must look like sunny from load
+const shot=async(pg,f)=>{await pg.evaluate(()=>{const g=__g;g.start('race');g.st.cam=2;g.st.cd=0;g.S.locked=false;g.st.run=true;g.placeAt(1330);g.st.demo=true;for(let i=0;i<120;i++)g.tick(1/60,i<115);g.st.paused=true});await pg.screenshot({path:f})};
+await shot(p,'raw/wxA.png');const c=await b.newPage({viewport:{width:1280,height:720}});await up(c,'?wx=sun');await shot(c,'raw/wxB.png');console.log('errors',JSON.stringify(e));await b.close();
