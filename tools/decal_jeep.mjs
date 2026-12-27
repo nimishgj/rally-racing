@@ -1,0 +1,4 @@
+// number roundel (left half) and sponsor strip (top right) for the 4x4
+import sharp from 'sharp';const f='font-family="Arial Black,Arial" font-weight="900" text-anchor="middle"';
+await sharp(Buffer.from(`<svg width="1024" height="512" xmlns="http://www.w3.org/2000/svg"><rect width="1024" height="512" fill="#0d3b3a"/><rect width="512" height="512" fill="#f0ebdd"/><circle cx="256" cy="256" r="236" fill="none" stroke="#0d3b3a" stroke-width="16"/><text x="256" y="350" font-size="270" fill="#111" ${f}>27</text>
+<rect x="512" width="512" height="10" fill="#f2a516"/><rect x="512" y="112" width="512" height="10" fill="#d63b1f"/><text x="768" y="76" font-size="66" fill="#f0ebdd" ${f} font-style="italic">LATERITE</text><text x="768" y="102" font-size="19" fill="#f2a516" ${f}>KURINJI TEA  ·  HILL RALLY TEAM</text></svg>`)).png().toFile('raw/decal_jeep.png');

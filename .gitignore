@@ -1,0 +1,8 @@
+node_modules/
+dist/
+raw/
+.claude/
+.DS_Store
+__pycache__/
+tools/copy.sh
+before-after.png

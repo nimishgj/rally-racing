@@ -1,0 +1,14 @@
+// Hand-drawn (SVG) leaf atlases: tea sprigs, banana leaf, palm frond
+import sharp from 'sharp';import {rng} from '../src/noise.js';const r=rng(3);
+const leaf=(x,y,a,l,w,c1,c2,k='#d5e08a')=>`<g transform="translate(${x},${y}) rotate(${a})"><path d="M0 0 C ${w} ${-l*.25}, ${w*.9} ${-l*.7}, 0 ${-l} C ${-w*.9} ${-l*.7}, ${-w} ${-l*.25}, 0 0Z" fill="${c1}"/><path d="M0 0 C ${-w*.9} ${-l*.25}, ${-w*.9} ${-l*.7}, 0 ${-l}Z" fill="${c2}"/><path d="M0 0 L0 ${-l*.95}" stroke="${k}" stroke-width="${w*.07}" opacity=".6"/></g>`;
+const mix=(a,b,t)=>'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join('');
+let s='';for(let q=0;q<4;q++){const cx=(q%2)*512+256,cy=(q>>1)*512+290;for(let ring=0;ring<4;ring++){const n=[9,8,6,3][ring];for(let i=0;i<n;i++){const t=ring/3,b=.85+r()*.3,c=mix([30,62,18],[150,190,58],t*t*.95+r()*.08);s+=leaf(cx+(r()-.5)*20,cy+(r()-.5)*16,i*360/n+ring*23+(r()-.5)*24,[215,180,130,95][ring]*b,[46,40,30,18][ring],c,mix([22,48,14],[120,165,46],t*t*.95))}}}
+await sharp(Buffer.from(`<svg width="1024" height="1024">${s}</svg>`)).png().toFile('raw/leaf_tea.png');
+// banana: long leaf with ribs and tears, tip at top
+let b=`<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4c7a22"/><stop offset=".46" stop-color="#7fa93a"/><stop offset=".5" stop-color="#c4cf86"/><stop offset=".54" stop-color="#6d9a30"/><stop offset="1" stop-color="#3f6b1e"/></linearGradient></defs><path d="M128 1020 C 10 940, 4 260, 128 6 C 252 260, 246 940,128 1020Z" fill="url(#g)"/><clipPath id="k"><path d="M128 1020 C 10 940, 4 260, 128 6 C 252 260, 246 940,128 1020Z"/></clipPath><g clip-path="url(#k)">`;
+for(let i=0;i<70;i++){const y=60+i*13.4;for(const d of[-1,1])b+=`<path d="M128 ${y+30} Q ${128+d*60} ${y+6} ${128+d*125} ${y-22}" stroke="${i%3?'#35601a':'#93b850'}" stroke-width="2" fill="none" opacity=".45"/>`}
+const cut=Array.from({length:11},()=>{const d=r()<.5?-1:1,y=160+r()*760,l=30+r()*70;return`<path d="M${128+d*130} ${y-30} L ${128+d*(128-l)} ${y+4} L ${128+d*130} ${y-8-r()*10}Z" fill="#000"/>`}).join('');
+const im=await sharp(Buffer.from(`<svg width="256" height="1024">${b}</g></svg>`)).png().toBuffer();
+await sharp(im).composite([{input:await sharp(Buffer.from(`<svg width="256" height="1024">${cut}</svg>`)).png().toBuffer(),blend:'dest-out'}]).png().toFile('raw/leaf_banana.png');
+let p='<path d="M128 1024 L128 10" stroke="#8d9a4a" stroke-width="7"/>';for(let i=0;i<58;i++){const y=1000-i*17,t=i/58,l=112*Math.sin(Math.PI*Math.min(1,t*.82+.16))**.6;for(const d of[-1,1]){const c=mix([40,78,24],[104,140,46],r());p+=`<path d="M128 ${y} Q ${128+d*l*.5} ${y-34} ${128+d*l} ${y-42-r()*18} Q ${128+d*l*.5} ${y-18} 128 ${y+9}Z" fill="${c}"/>`}}
+await sharp(Buffer.from(`<svg width="256" height="1024">${p}</svg>`)).png().toFile('raw/leaf_palm.png');

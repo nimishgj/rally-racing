@@ -1,0 +1,5 @@
+// play-test helper: node tools/shot.mjs out.png "js run in page" [query] [w h]
+import {chromium} from 'playwright';const [out,js,query='',w='1280',h='720']=process.argv.slice(2);
+const b=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']});const p=await b.newPage({viewport:{width:+w,height:+h}});const errs=[];p.on('console',m=>{if(['error','warning'].includes(m.type())&&errs.length<8)errs.push((m.text().match(/ERROR:.*|> \d+:.*/g)||[m.text()]).slice(0,5).join(' | ').slice(0,420))});p.on('pageerror',e=>errs.push('PAGE '+e.message+(e.stack||'').slice(0,300)));
+await p.goto('http://localhost:5199/?test&manual&noscale&'+query);const t=Date.now();try{await p.waitForFunction('window.__ready',null,{timeout:45000})}catch{console.log('not ready',await p.textContent('#lt').catch(()=>''))}console.log('load ms',Date.now()-t);
+try{const r=await p.evaluate(js);console.log(JSON.stringify(r))}catch(e){console.log('EVAL',e.message.slice(0,500))}if(out!=='-')await p.screenshot({path:out});if(errs.length)console.log('LOG',errs.join('\n---\n'));await b.close();
