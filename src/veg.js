@@ -1,5 +1,5 @@
 // Instanced vegetation: trees with baked impostors, tea hedges, undergrowth, grass
-import * as THREE from 'three';import {loadParts,tex,foliage} from './assets.js';import {G,SURF} from './terrain.js';import {rng,noise} from './noise.js';import {W} from './world.js';
+import {DIR,LITE} from './device.js';import * as THREE from 'three';import {loadParts,tex,foliage} from './assets.js';import {G,SURF} from './terrain.js';import {rng,noise} from './noise.js';import {W} from './world.js';
 const VS=/*glsl*/`attribute vec4 iA;attribute vec4 iB;uniform sampler2D tOcc;uniform float time,wind;uniform vec3 carPos;varying vec4 vC;varying vec3 vT;
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}`;
 const wrapV=(s,{drape,ring})=>s.replace('#include <common>','#include <common>\n'+VS+(drape?SURF.replace('uniform sampler2D tHeight,tNorm,tBio;uniform float time;','uniform sampler2D tHeight,tNorm,tBio;'):''))
@@ -11,7 +11,7 @@ const wrapV=(s,{drape,ring})=>s.replace('#include <common>','#include <common>\n
  vec3 transformed=position*iA.w;transformed.xz=r2(iB.x)*transformed.xz;
  float ph=cc.g*6.28+iA.x*.13+iA.z*.09;float gust=.55+.45*sin(time*.7+iA.x*.02+iA.z*.03);
  transformed.xz+=wind*cc.r*iA.w*vec2(sin(time*1.9+ph)*.10+gust*.16,cos(time*1.6+ph*1.3)*.09);transformed.y+=wind*cc.r*sin(time*2.7+ph*2.)*.05*iA.w;
- ${drape?`vec2 dp=transformed.xz+iA.xz;float gy=textureLod(tHeight,wuv(dp),0.).r;`:''}
+ ${drape?`vec2 dp=transformed.xz+iA.xz;float gy=hT(wuv(dp));`:''}
  transformed+=vec3(iA.x,${drape?'gy':'iA.y'},iA.z);
  ${drape===2?`vec2 cd=transformed.xz-carPos.xz;float cl=length(cd);float push=smoothstep(1.7,.6,cl)*step(abs(carPos.y-gy),1.6);transformed.xz+=normalize(cd+1e-4)*push*.35*cc.r;transformed.y-=push*cc.r*.35;`:''}
  ${ring?`transformed.y-=smoothstep(${(ring*.75).toFixed(1)},${ring.toFixed(1)},distance(cameraPosition.xz,iA.xz))*1.1;`:''}
@@ -38,7 +38,7 @@ class Batch{constructor(scene,parts,mats,max,shadow){this.max=max;this.n=0;this.
   this.ms=parts.map((p,i)=>{const g=new THREE.InstancedBufferGeometry;for(const k in p.geo.attributes)g.setAttribute(k==='color_1'?'color':k,p.geo.attributes[k]);{const c=g.attributes.color,n=g.attributes.position.count,q=new Float32Array(n*4).fill(1),leaf=mats[i].o.leaf;if(!c||c.itemSize===3){for(let j=0;j<n;j++){if(c)for(let k=0;k<3;k++)q[j*4+k]=c.getComponent(j,k);else{q[j*4]=leaf?Math.min(.8,Math.max(0,g.attributes.position.getY(j))*1.1):0;q[j*4+1]=.5}}g.setAttribute('color',new THREE.BufferAttribute(q,4))}}g.setIndex(p.geo.index);g.setAttribute('iA',this.a);g.setAttribute('iB',this.b);const m=new THREE.Mesh(g,mats[i].m);m.frustumCulled=false;m.castShadow=!!shadow;m.receiveShadow=true;if(shadow)m.customDepthMaterial=depthMat(mats[i].o);scene.add(m);return m})}
  begin(){this.n=0}push(x,y,z,s,r,t,k=0){if(this.n>=this.max)return;const i=this.n++*4,A=this.A,B=this.B;A[i]=x;A[i+1]=y;A[i+2]=z;A[i+3]=s;B[i]=r;B[i+1]=t;B[i+2]=k}
  end(){for(const m of this.ms){m.geometry.instanceCount=this.n;m.visible=this.n>0}if(this.n){this.a.clearUpdateRanges();this.b.clearUpdateRanges();this.a.addUpdateRange(0,this.n*4);this.b.addUpdateRange(0,this.n*4);this.a.needsUpdate=this.b.needsUpdate=true}}}
-const IV=8,IS=512;
+const IV=8,IS=LITE?256:512;
 function bakeImpostor(renderer,parts,mats){const box=new THREE.Box3;for(const p of parts){p.geo.computeBoundingBox();box.union(p.geo.boundingBox)}const h=box.max.y,w=2*Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z),sz=Math.max(w,h)*1.02;
  const cam=new THREE.OrthographicCamera(-sz/2,sz/2,sz*.995,-sz*.005,.1,sz*4),out=[];
  for(const pass of['col','nor']){const rt=new THREE.WebGLRenderTarget(IS*4,IS*2,{type:pass==='col'?THREE.HalfFloatType:THREE.UnsignedByteType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,anisotropy:4});const sc=new THREE.Scene,grp=new THREE.Group;sc.add(grp);
@@ -54,7 +54,7 @@ function impostorMaterial(im){const m=new THREE.MeshStandardMaterial({roughness:
  s.fragmentShader='uniform sampler2D tNor;varying vec2 vU;varying vec2 vRot;varying float vK;\n'+s.fragmentShader.replace('#include <map_fragment>','vec4 tc=texture2D(map,vU);diffuseColor=vec4(tc.rgb/max(tc.a,.2),min(1.,tc.a*1.25));diffuseColor.rgb*=mix(vec3(.72,.84,.80),vec3(1.22,1.08,.80),vK)*(.86+.28*fract(vK*7.31));').replace('#include <normal_fragment_maps>','vec3 wn=texture2D(tNor,vU).xyz*2.-1.;float cr=cos(vRot.x),sr=sin(vRot.x);wn.xz=mat2(cr,sr,-sr,cr)*wn.xz;normal=normalize((viewMatrix*vec4(wn,0.)).xyz);').replace('#include <aomap_fragment>','reflectedLight.indirectSpecular*=.20;reflectedLight.directSpecular=min(reflectedLight.directSpecular*.12,diffuseColor.rgb*.4);reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.75,.85,.45)*.14;')};return m}
 const CELL=32,NC=2048/CELL;
 export async function buildVeg(scene,world,renderer,q){
- const[oak,shola,jungle,misc,scan]=await Promise.all(['treeoak','treeshola','treejungle','misc','scan'].map(n=>loadParts(`assets/v_${n}.glb`)));const P={...oak,...shola,...jungle,...misc,...scan};
+ const[oak,shola,jungle,misc,scan]=await Promise.all(['treeoak','treeshola','treejungle','misc','scan'].map(n=>loadParts(`${DIR}v_${n}.glb`)));const P={...oak,...shola,...jungle,...misc,...scan};
  const F=Object.fromEntries(await Promise.all(['oak','shola','jungle','tea','banana','palm','fern_02','weed_plant_02','calathea_orbifolia_01','grass_medium_01','nettle_plant','shrub_sorrel_01'].map(async n=>[n,await foliage(n)])));
  const lm=(o)=>({o:{leaf:true,...o},m:vegMaterial({leaf:true,...o})}),bm=(o)=>({o,m:vegMaterial(o)});
  const bark=n=>({map:tex(n+'_d',true),nmap:tex(n+'_n'),rough:.7}),M={
@@ -66,7 +66,7 @@ export async function buildVeg(scene,world,renderer,q){
  const fm=n=>{const k=Object.keys(M).find(k=>n===k||n.startsWith(k));if(!k)throw Error('material '+n);return M[k]};
  await Promise.all(Object.values(M).flatMap(x=>[x.o.map,x.o.nmap]).filter(t=>t&&!t.isDataTexture).map(t=>new Promise(r=>{const f=()=>t.image&&(t.image.complete??true)?r():setTimeout(f,20);f()})));
  // species: [lods], switch distances, max draw distance
- const SP={},add=(n,lods,dist,max,sh,imp)=>{const L=lods.map((l,i)=>new Batch(scene,P[l],P[l].map(p=>fm(p.mat)),max[i],sh>i));if(imp){const I=bakeImpostor(renderer,P[lods[0]],P[lods[0]].map(p=>fm(p.mat))),g=new THREE.PlaneGeometry(1,1);g.translate(0,.5,0);const m=impostorMaterial(I);L.push(new Batch(scene,[{geo:g}],[{m,o:{}}],max[lods.length],0))}SP[n]={L,d:dist.map(v=>v*v)}};
+ const SP={},add=(n,lods,dist,max,sh,imp)=>{const L=lods.map((l,i)=>new Batch(scene,P[l],P[l].map(p=>fm(p.mat)),max[i],(LITE?Math.min(sh,1):sh)>i));if(imp){const I=bakeImpostor(renderer,P[lods[0]],P[lods[0]].map(p=>fm(p.mat))),g=new THREE.PlaneGeometry(1,1);g.translate(0,.5,0);const m=impostorMaterial(I);L.push(new Batch(scene,[{geo:g}],[{m,o:{}}],max[lods.length],0))}SP[n]={L,d:dist.map(v=>v*v)}};
  const k=q.veg;for(const t of['oak0','oak1','shola0','shola1'])add(t,[t+'_0',t+'_1'],[42*k,120*k,2600],[260,900,7000],2,true);add('jungle0',['jungle0_0','jungle0_1'],[34*k,95*k,900],[260,800,5000],2,true);
  for(const t of['palm0','palm1','banana0'])add(t,[t+'_0',t+'_1'],[45*k,t[0]=='b'?170:420],[120,600],2,false);
  add('bush0',['bush0_0','bush0_1'],[26*k,120*k],[900,5000],1,false);for(const t of['fern0','fern1'])add(t,[t+'_0',t+'_1'],[11*k,55*k],[160,2400],1,false);add('weed0',['weed0_0','weed0_1'],[9*k,38*k],[200,2000],0,false);add('calathea0',['calathea0_0','calathea0_1'],[10*k,45*k],[120,1500],0,false);

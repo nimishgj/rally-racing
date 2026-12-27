@@ -1,25 +1,25 @@
 // CDLOD terrain with a single layered mud/grass/rock material, ruts, puddles with screen-space reflections, and tea rows
-import * as THREE from 'three';
+import {DIR,LITE,MANH} from './device.js';import {drop} from './assets.js';import * as THREE from 'three';
 import {N,W} from './world.js';import {baseHeight} from './noise.js';
 export const G={time:{value:0},wind:{value:1},carPos:{value:new THREE.Vector3()},carFwd:{value:new THREE.Vector2(0,-1)},prevCol:{value:null},prevDepth:{value:null},prevVP:{value:new THREE.Matrix4()},prevIVP:{value:new THREE.Matrix4()},ssr:{value:1},rain:{value:1},skyTint:{value:new THREE.Color(.62,.68,.74)},tHeight:{value:null},tNorm:{value:null},tBio:{value:null},tTrack:{value:null},tOcc:{value:null},tSun:{value:null},sunK:{value:0},sunC:{value:new THREE.Vector2},sunT:{value:new THREE.Color(0,0,0)},drip:{value:1},tNz:{value:(()=>{let q=9;const b=new Uint8Array(4096).map(()=>(q=(q*16807)%2147483647)&255),t=new THREE.DataTexture(b,64,64,THREE.RedFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t})()},trackC:{value:new THREE.Vector4(0,0,1/96,0)}};
 export const SURF=/*glsl*/`
 uniform sampler2D tHeight,tNorm,tBio;uniform float time;
-vec2 wuv(vec2 p){return (p+${W}.+.5)/${N}.;}
+vec2 wuv(vec2 p){return (p+${W}.+.5)/${N}.;}float hT(vec2 u){${MANH?'vec2 p=u*2048.-.5,f=p-floor(p);ivec2 i=clamp(ivec2(floor(p)),0,2047),j=min(i+1,2047);return mix(mix(texelFetch(tHeight,i,0).r,texelFetch(tHeight,ivec2(j.x,i.y),0).r,f.x),mix(texelFetch(tHeight,ivec2(i.x,j.y),0).r,texelFetch(tHeight,j,0).r,f.x),f.y);':'return textureLod(tHeight,u,0.).r;'}}
 float pudN(vec2 p){return .5+.5*sin(p.x*.21+2.*sin(p.y*.047))*sin(p.y*.19+1.7*sin(p.x*.053));}
 float rutH(vec2 p,float d,float hw){float e=(d-.84)/.27,m=smoothstep(.35,.85,pudN(p));return(-(.030+.055*m)*exp(-e*e)-.05*m*exp(-d*d/1.6))*(1.-smoothstep(hw-.8,hw+.2,d));}
 float pudW(vec2 p,float d,float hw){float e=(d-.84)/.34;return smoothstep(.40,.66,pudN(p)*(.62+.42*exp(-e*e)))*(1.-smoothstep(hw-1.2,hw-.2,d));}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 `;
-export async function layerArrays(){const S=1024,L=6,mk=async(s,srgb)=>{const d=new Uint8Array(S*S*4*L);await Promise.all([...Array(L).keys()].map(async i=>{const b=await createImageBitmap(await(await fetch(`assets/g${i}_${s}.webp`)).blob(),{colorSpaceConversion:'none'}),c=new OffscreenCanvas(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);d.set(x.getImageData(0,0,S,S).data,i*S*S*4)}));
- const t=new THREE.DataArrayTexture(d,S,S,L);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t};return Promise.all([mk('d',true),mk('n',false)])}
+export async function layerArrays(){const S=LITE?512:1024,L=6,mk=async(s,srgb)=>{const d=new Uint8Array(S*S*4*L);await Promise.all([...Array(L).keys()].map(async i=>{const b=await createImageBitmap(await(await fetch(`${DIR}g${i}_${s}.webp`)).blob(),{colorSpaceConversion:'none'}),c=new OffscreenCanvas(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);d.set(x.getImageData(0,0,S,S).data,i*S*S*4)}));
+ const t=new THREE.DataArrayTexture(d,S,S,L);t.format=THREE.RGBAFormat;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return drop(t)};return Promise.all([mk('d',true),mk('n',false)])}
 export function groundMaterial(tD,tN){
  const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:1});m.customProgramCacheKey=()=>'ground';
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,G,{tD:{value:tD},tN:{value:tN}});
  s.vertexShader='attribute vec4 iP;varying vec3 vW;'+SURF+s.vertexShader.replace('#include <beginnormal_vertex>',`
- vec2 g=position.xz;float sz=iP.z,sp=sz/64.;vec2 wp=iP.xy+g*sz;float dc=distance(cameraPosition,vec3(wp.x,textureLod(tHeight,wuv(wp),0.).r,wp.y));float mk=clamp((dc/(iP.w)-.62)/.3,0.,1.);
+ vec2 g=position.xz;float sz=iP.z,sp=sz/64.;vec2 wp=iP.xy+g*sz;float dc=distance(cameraPosition,vec3(wp.x,hT(wuv(wp)),wp.y));float mk=clamp((dc/(iP.w)-.62)/.3,0.,1.);
  vec2 fr=fract(g*32.)*2./64.;wp-=fr*sz*mk; // CDLOD morph
- vec4 nd=textureLod(tNorm,wuv(wp),0.);float hh=textureLod(tHeight,wuv(wp),0.).r;if(sp<.8)hh+=rutH(wp,nd.z,nd.w);
+ vec4 nd=textureLod(tNorm,wuv(wp),0.);float hh=hT(wuv(wp));if(sp<.8)hh+=rutH(wp,nd.z,nd.w);
  vec3 objectNormal=normalize(vec3(nd.x,1.,nd.y));`).replace('#include <begin_vertex>','vec3 transformed=vec3(wp.x,hh,wp.y);vW=transformed;');
  s.fragmentShader=`varying vec3 vW;uniform sampler2DArray tD,tN;uniform sampler2D prevCol,prevDepth,tTrack,tOcc;uniform mat4 prevVP,prevIVP;uniform float ssr,rain,drip;uniform vec3 carPos,skyTint;uniform vec2 carFwd;uniform vec4 trackC;
  vec3 gN;float gR,gPud,gAO;`+SURF+`

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laterite: Hill Country Rally</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d3b3a'/><path d='M4 24 L14 8 L20 18 L23 14 L29 24Z' fill='%23d63b1f'/><path d='M4 27h25' stroke='%23f2a516' stroke-width='3'/></svg>"><link rel="stylesheet" href="/src/style.css"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b2f2e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="A muddy 4x4 rally through monsoon hill country. Race three laps in your browser, on a phone or a computer. No install, no sign-up."><link rel="canonical" href="https://laterite.nimishgj.com/"><meta property="og:type" content="website"><meta property="og:url" content="https://laterite.nimishgj.com/"><meta property="og:title" content="Laterite: Hill Country Rally"><meta property="og:description" content="A muddy 4x4 rally through monsoon hill country. Race three laps in your browser, on a phone or a computer. No install, no sign-up."><meta property="og:image" content="https://laterite.nimishgj.com/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A muddy rally jeep sliding along a wet red dirt road between tea fields"><meta name="twitter:card" content="summary_large_image"><title>Laterite: Hill Country Rally</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d3b3a'/><path d='M4 24 L14 8 L20 18 L23 14 L29 24Z' fill='%23d63b1f'/><path d='M4 27h25' stroke='%23f2a516' stroke-width='3'/></svg>"><link rel="stylesheet" href="/src/style.css"></head><body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
  <div id="strip"><i id="sfill"></i><b id="scar"></b></div>
@@ -8,6 +8,12 @@
  <div id="dash"><div id="rpm"><i></i></div><div id="gear">N</div><div id="spd">0</div><small>km/h</small></div>
  <div id="hb"></div><div id="big"></div><div id="toast"></div><div id="hint"></div>
 </div>
+<div id="pads" hidden>
+ <div id="steer"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><i></i><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+ <div id="pedals"><div data-k="hb" class="pb hbk">Drift</div><div data-k="brk" class="pb brk">Brake</div><div data-k="thr" class="pb gas">Gas</div></div>
+ <div id="tops"><button data-act="cam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button data-act="reset" aria-label="Reset car"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M5 4v4.5h4.5"/></svg></button><button data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+</div>
+<div id="turn"><svg viewBox="0 0 48 48"><rect x="16" y="6" width="16" height="28" rx="3"/><path d="M8 30a18 18 0 0 0 14 12M22 42l-5 1M22 42l-1-5"/></svg><b>Turn your phone sideways</b><span>The race waits for you</span></div>
 <main id="menu"><div class="panel">
  <header><p id="sub">Hill country rally</p><h1>Laterite</h1></header>
  <section id="home">
@@ -17,12 +23,13 @@
    <label class="wide">Car<select id="car"><option value="jeep-olive">4x4 jeep, olive</option><option value="jeep-sand">4x4 jeep, sand</option><option value="jeep-red">4x4 jeep, red</option><option value="hatch">Rally hatchback</option></select></label>
    <label>Weather<select id="wx"><option value="rain">Steady rain</option><option value="pour">Downpour</option><option value="mist">Mist, rain easing</option><option value="sun">Sun after rain</option></select></label>
    <label>Camera<select id="cam"><option value="0">Cockpit</option><option value="1">Bonnet</option><option value="2">Chase</option></select></label>
-   <label>Graphics<select id="gfx"><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select></label>
-   <label>Gearbox<select id="box"><option value="auto">Automatic</option><option value="man">Manual</option></select></label>
+   <label>Graphics<select id="gfx"><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option><option value="lite">Lite, for phones</option></select></label>
+   <label id="lbox">Gearbox<select id="box"><option value="auto">Automatic</option><option value="man">Manual</option></select></label>
    <label>Driving help<select id="help"><option value="1">On</option><option value="0">Off</option></select></label>
    <label>Co-driver<select id="voice"><option value="0">Icons only</option><option value="1">Voice</option></select></label>
    <label class="wide">Volume<input id="vol" type="range" min="0" max="1" step=".05" value=".8"></label>
   </div>
+  <p class="thumbs">Left thumb steers. Right thumb works the gas, brake and drift.</p>
   <dl class="keys"><div><dt>W S</dt><dd>throttle, brake</dd></div><div><dt>A D</dt><dd>steer</dd></div><div><dt>Space</dt><dd>handbrake, drift</dd></div><div><dt>C</dt><dd>camera</dd></div><div><dt>R</dt><dd>reset car</dd></div><div><dt>Q E</dt><dd>gears (manual)</dd></div><div><dt>L</dt><dd>lights</dd></div><div><dt>Esc</dt><dd>pause</dd></div></dl>
  </section>
  <section id="pause" hidden><button class="go" data-go="resume"><b>Carry on</b></button><button class="go alt" data-go="restart"><b>Start again</b></button><button class="go alt" data-go="home"><b>Main menu</b></button></section>

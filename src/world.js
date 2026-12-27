@@ -1,5 +1,5 @@
 // World data: heights, roads, biomes; sampled by physics, vegetation and shaders
-import * as THREE from 'three';
+import {MANH} from './device.js';import {drop} from './assets.js';import * as THREE from 'three';
 import {baseHeight} from './noise.js';
 export const N=2048,W=1024,ROADR=17;
 const gunzip=async u=>{const r=await fetch(u);if(!r.ok)throw Error('Could not load '+u);let b=await r.arrayBuffer();const h=new Uint8Array(b,0,2);if(h[0]===31&&h[1]===139)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return new Uint8Array(b)};
@@ -28,8 +28,8 @@ export async function loadWorld(){
  const S=meta.stream,sg=new Map;S.forEach((p,i)=>{for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const k=((p[0]/8|0)+a)*4096+(p[1]/8|0)+b;(sg.get(k)||sg.set(k,[]).get(k)).push(i)}});
  w.waterLevel=(x,z)=>{let y=meta.lake;const c=sg.get((x/8|0)*4096+(z/8|0));if(c){let m=49,b=-1;for(const i of c){const d=(S[i][0]-x)**2+(S[i][1]-z)**2;if(d<m){m=d;b=i}}if(b>=0)y=Math.max(y,S[b][2]-.12)}return y};
  // GPU textures
- const ht=new THREE.DataTexture(H,N,N,THREE.RedFormat,THREE.FloatType);ht.minFilter=ht.magFilter=THREE.LinearFilter;ht.needsUpdate=true;
+ const ht=new THREE.DataTexture(H,N,N,THREE.RedFormat,THREE.FloatType);ht.minFilter=ht.magFilter=MANH?THREE.NearestFilter:THREE.LinearFilter;ht.needsUpdate=true;
  const nd=new Uint16Array(N*N*4),hf=THREE.DataUtils.toHalfFloat;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const q=j*N+i,l=j*N+Math.max(0,i-1),r=j*N+Math.min(N-1,i+1),u=Math.max(0,j-1)*N+i,d=Math.min(N-1,j+1)*N+i;nd[q*4]=hf((H[l]-H[r])/2);nd[q*4+1]=hf((H[u]-H[d])/2);nd[q*4+2]=hf(Math.min(D[q],ROADR));nd[q*4+3]=hf(HW[q]||3)}
- const nt=new THREE.DataTexture(nd,N,N,THREE.RGBAFormat,THREE.HalfFloatType);nt.minFilter=THREE.LinearMipmapLinearFilter;nt.magFilter=THREE.LinearFilter;nt.generateMipmaps=true;nt.anisotropy=4;nt.needsUpdate=true;
+ const nt=new THREE.DataTexture(nd,N,N,THREE.RGBAFormat,THREE.HalfFloatType);nt.minFilter=THREE.LinearMipmapLinearFilter;nt.magFilter=THREE.LinearFilter;nt.generateMipmaps=true;nt.anisotropy=4;nt.needsUpdate=true;drop(nt);
  const bt=new THREE.DataTexture(bio,1024,1024,THREE.RGBAFormat);bt.minFilter=bt.magFilter=THREE.LinearFilter;bt.needsUpdate=true;
  Object.assign(w,{ht,nt,bt});return w}
