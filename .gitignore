@@ -6,3 +6,4 @@ raw/
 __pycache__/
 tools/copy.sh
 before-after.png
+.wrangler

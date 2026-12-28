@@ -1,0 +1,24 @@
+// room server rules, without the game. usage: node tools/rooms.mjs [http://localhost:8787]
+const U=process.argv[2]||'http://localhost:8787',W=U.replace('http','ws'),sleep=t=>new Promise(r=>setTimeout(r,t));let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,c?'':JSON.stringify(x))};
+const mk=async()=>(await(await fetch(U+'/api/rooms',{method:'POST'})).json()).code;
+const P=(code,name,id=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join(''),car='hatch')=>new Promise(res=>{const w=new WebSocket(`${W}/api/rooms/${code}/ws`),p={w,id,bin:[],room:null,err:null,closed:false,say:o=>w.send(typeof o==='string'?o:JSON.stringify(o))};w.binaryType='arraybuffer';w.onopen=()=>{p.say({t:'hi',id,name,car});setTimeout(()=>res(p),250)};w.onmessage=e=>{if(typeof e.data!=='string')return p.bin.push(new Uint8Array(e.data));const m=JSON.parse(e.data);if(m.t==='room')p.room=m;if(m.t==='err')p.err=m.why};w.onclose=()=>{p.closed=true};w.onerror=()=>res(p)});
+const c=await mk();ok('code looks right',/^[A-HJ-NP-Z2-9]{4}$/.test(c),c);
+const a=await P(c,'  <b>Asha</b>\u0007 long long name'),b=await P(c,'Ravi');
+ok('two players, host is first',a.room?.players.length===2&&a.room.host===a.room.you&&b.room.host!==b.room.you,a.room);ok('name cleaned',!/[<>\u0007]/.test(a.room.players[0].name)&&a.room.players[0].name.length<=14,a.room.players[0]);
+ok('ids never shared',!JSON.stringify(a.room).includes(b.id)&&!JSON.stringify(b.room).includes(a.id));
+b.say({t:'opt',wx:'sun',laps:1});await sleep(150);ok('guest cannot change settings',a.room.wx==='rain');b.say({t:'go'});await sleep(150);ok('guest cannot start',a.room.phase==='lobby');
+a.say({t:'opt',wx:'sun',laps:1});await sleep(150);ok('host settings reach guest',b.room.wx==='sun'&&b.room.laps===1,b.room);
+const x=await P(c,'C'),d=await P(c,'D'),f=await P(c,'E');ok('fifth player refused',f.err==='full',f.err);ok('missing room refused',(await P('ZZZZ','Q')).err==='none');
+a.say('{bad json');a.say({t:'nope'});await sleep(100);ok('junk ignored',!a.closed);
+const pk=()=>{const k=new Uint8Array(42);k[0]=3;return k};b.w.send(pk());await sleep(100);ok('no positions in lobby',a.bin.length===0);
+a.say({t:'go'});await sleep(200);ok('race starts for all',[a,b,x,d].every(p=>p.room.phase==='race'&&p.room.at===a.room.at));
+b.w.send(pk());b.w.send(new Uint8Array(50));await sleep(150);ok('position relayed with real slot',a.bin.length===1&&a.bin[0][0]===b.room.you&&b.bin.length===0,a.bin.length);
+for(let i=0;i<200;i++)b.w.send(pk());await sleep(200);ok('flood capped',a.bin.length<=45,a.bin.length);
+a.say({t:'fin',ms:1000});await sleep(150);ok('impossible time refused',a.room.players[0].ms===null,a.room.players[0]);
+const b2=await P(c,'Ravi',b.id);await sleep(150);ok('same player reconnects into same slot, old tab closed',b2.room.you===b.room.you&&b2.room.players.length===4&&b.closed,b2.room);
+a.w.close();await sleep(250);ok('host leaves, someone else hosts',b2.room.host!==0&&b2.room.players.find(p=>p.slot===b2.room.host).on,b2.room);
+for(const p of[b2,x])p.say({t:'quit'});await sleep(150);ok('race still on',b2.room.phase==='race');console.log('waiting out a 20 s lap to test finishing');
+await sleep(21500);d.say({t:'fin',ms:20500});await sleep(300);ok('race closes, results ordered, leaver listed',d.room.phase==='lobby'&&d.room.last?.rows[0].ms===20500&&d.room.last.rows.length===4,d.room);
+ok('gone host dropped after 15 s',d.room.players.length===3,d.room.players);d.say({t:'bye'});await sleep(200);ok('bye removes player',b2.room.players.length===2,b2.room.players);
+const o=await fetch(U+'/api/rooms',{method:'POST',headers:{origin:'https://evil.example'}});ok('other websites refused',o.status===403,o.status);
+console.log(bad?bad+' FAILED':'all passed');process.exit(bad?1:0);
