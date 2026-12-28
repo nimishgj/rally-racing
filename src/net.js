@@ -8,7 +8,8 @@ export class Net{constructor(on){this.on=on;this.room=null;this.code=null;this.o
  // time of the frame being drawn; steadier than reading the clock halfway through it
  frame(n){this.ft=performance.timeOrigin+n}
  fnow(){const c=clk();return(this.ft&&Math.abs(c-this.ft)<120?this.ft:c)+this.off}
- async create(){const r=await fetch('/api/rooms',{method:'POST'});if(!r.ok)throw Error('create');return(await r.json()).code}
+ // a request can stall on a poor connection: give up after 7 s and ask again
+ async create(){for(let i=0;;i++)try{const r=await fetch('/api/rooms',{method:'POST',signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('create');return(await r.json()).code}catch(e){if(i>=2)throw e;await new Promise(r=>setTimeout(r,500))}}
  join(code,me){this.leave(true);this.code=code;this.me=me;this.tries=0;this.open()}
  open(){clearTimeout(this.again);clearInterval(this.watch);this.rx=performance.now();const w=this.ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/rooms/${this.code}/ws`);w.binaryType='arraybuffer';
   w.onopen=()=>{if(w!==this.ws)return;this.best=1e9;w.send(JSON.stringify({t:'hi',id:myId(),...this.me}));let n=0;const p=()=>{if(w!==this.ws||w.readyState!==1)return;w.send(JSON.stringify({t:'ping',c:performance.now()}));setTimeout(p,++n<6?250:this.room?.phase==='race'?2000:15000)};p()};
@@ -30,7 +31,7 @@ export class Net{constructor(on){this.on=on;this.room=null;this.code=null;this.o
  pos(d){if(d.byteLength!==42)return;const s=d.getUint8(0),c=this.car(s),n=this.now(),t=d.getFloat64(4),a={t,f:d.getUint8(1),st:d.getInt16(2)/30000,p:new V3(d.getFloat32(12),d.getFloat32(16),d.getFloat32(20)),q:new Q4(d.getInt16(24),d.getInt16(26),d.getInt16(28),d.getInt16(30)).normalize(),v:new V3(d.getInt16(32),d.getInt16(34),d.getInt16(36)).divideScalar(200),d:d.getFloat32(38)};
   if(![a.t,a.p.x,a.p.y,a.p.z,a.q.w,a.d].every(Number.isFinite)||Math.abs(t-n)>8000)return;const B=c.b;if(B.length&&t<=B[B.length-1].t)return;B.push(a);if(B.length>40)B.shift();c.d=a.d;c.seen=n;
   // play back just far enough behind to hide this player's network jitter
-  c.want=Math.max(cl(n-t+85,95,500),c.want-1.2)}
+  c.want=Math.max(cl(n-t+85,95,900),c.want-1.2)}
  car(s){let c=this.cars.get(s);if(!c)this.cars.set(s,c={slot:s,b:[],lag:150,want:150,d:-99,seen:0,pos:new V3,quat:new Q4,vel:new V3,rot:0,vis:false,o:null,st:0,f:0});return c}
  drop(s){const c=this.cars.get(s);if(c){this.cars.delete(s);this.on.gone(c)}}
  fresh(){for(const c of this.cars.values()){c.b=[];c.d=-99;c.seen=0;c.vis=false;c.lag=c.want=150}}
